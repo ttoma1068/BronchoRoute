@@ -290,7 +290,7 @@ function saveImageDefaultPath(baseDir, defaultName) {
   return path.join(baseDir, "BronchoRoute", defaultName);
 }
 
-const SAVE_REPORT_NAME_RE = /^local-\d{3}_report_\d{8}-\d{4}\.pdf$/;
+const SAVE_REPORT_NAME_RE = /^local-\d{3,}_report_\d{8}-\d{4}\.pdf$/;
 
 function isSaveReportName(name) {
   return typeof name === "string" && SAVE_REPORT_NAME_RE.test(name);

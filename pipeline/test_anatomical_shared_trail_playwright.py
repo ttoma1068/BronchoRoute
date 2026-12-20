@@ -145,6 +145,7 @@ def test_anatomical_and_outside_share_the_trail_and_destination(server):
             )
             drawn = page.evaluate("() => window.__p2_debug.sceneTrail().lastNodule")
             assert drawn["label"] == "target nodule 1", drawn
+            assert drawn["surface"]
 
             # Panel 4 computes its route from the same scene graph.
             page.evaluate("() => window.__p2_debug.setVariant(1)")
@@ -272,6 +273,8 @@ def test_confirmed_lesion_moves_the_shared_trail(lesion_server):
             assert panel_two["nodule"]["id"] is None, panel_two["nodule"]
             assert panel_two["path"] == [0, 1, 2, 4], panel_two
             assert panel_two["gap"] < 1.0, panel_two
+            page.wait_for_function("() => window.__p2_debug.lesionViews().anatomical")
+            assert not page.evaluate("() => window.__p2_debug.lesionViews().anatomical.surface")
 
             page.evaluate("() => window.__p2_debug.setVariant(1)")
             endo = _endo_frame(page)
@@ -312,5 +315,71 @@ def test_sidebar_camera_section_and_a_shortcut_are_gone(server):
             page.keyboard.press("4")
             page.wait_for_function(
                 "() => window.__p2_debug.getVariant() === 'endoluminal'")
+        finally:
+            browser.close()
+
+
+def test_selected_surface_and_marker_fallback(lesion_server):
+    """A second component matches the selected RAS point. Never borrow the first."""
+    sync_playwright = _playwright_or_skip()
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport=VIEWPORT)
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        centre = [-16, -130, -188]
+        vertices = np.asarray([[-6, 0, 0], [6, 0, 0], [0, 4, 0], [0, -4, 0],
+                               [0, 0, 2], [0, 0, -2]], np.float32) + np.array(centre, np.float32)
+        faces = np.asarray([[a, b, pole] for pole in (4, 5)
+                            for a, b in ((0, 2), (2, 1), (1, 3), (3, 0))], np.uint32)
+
+        def scene(route):
+            data = route.fetch().json()
+            data["layers"].append(dict(data["layers"][1], id=2, file="nodule-2.bin",
+                                       vertices=6, triangles=8, center_mm=centre))
+            route.fulfill(json=data)
+
+        def payload(route):
+            data = route.fetch().json()
+            data["lesion"].update(source="nodule", candidate_id=2, id="nodule-2")
+            route.fulfill(json=data)
+
+        page.route("**/scene.json", scene)
+        page.route("**/payload*", payload)
+        page.route("**/nodule-2.bin", lambda route: route.fulfill(
+            body=vertices.tobytes() + faces.tobytes(), content_type="application/octet-stream"))
+        try:
+            page.goto(f"{lesion_server}/renderer.template.html?case=local-001"
+                      "&allow_review=1&debug=1&variant=anatomical")
+            page.wait_for_function("() => window.__p2_debug?.sceneTrail()?.lastNodule?.surface",
+                                   timeout=10000)
+            drawn = page.evaluate("() => window.__p2_debug.sceneTrail().lastNodule")
+            assert drawn["label"] == "target nodule 2"
+            expected = page.evaluate("""() => {
+                const origin = window.__p3_debug.originMm();
+                return window.__p2_debug.project([12,10,11].map((v,i) => v-origin[i]));
+            }""")
+            assert drawn["x"] == pytest.approx(expected["x"], abs=1)
+            assert drawn["y"] == pytest.approx(expected["y"], abs=1)
+            assert page.evaluate("""() => {
+              const d = window.__p2_debug, p = d.sceneTrail().lastNodule;
+              const c = document.querySelector('#c'), k = c.width / c.clientWidth;
+              const pixels = c.getContext('2d').getImageData(
+                  (p.x-p.radiusPx)*k, (p.y-p.radiusPx)*k, 2*p.radiusPx*k, 2*p.radiusPx*k).data;
+              let amber = 0;
+              for (let i=0; i<pixels.length; i+=4)
+                if (pixels[i]>pixels[i+1]+15 && pixels[i+1]>pixels[i+2]+30) amber++;
+              return amber > 20;
+            }""")
+            page.evaluate("() => window.__p2_debug.orbitCamera(140, 40)")
+            page.wait_for_function("""r => Math.abs(
+                window.__p2_debug.sceneTrail().lastNodule.radiusPx - r) > 0.1""",
+                arg=drawn["radiusPx"], timeout=5000)
+            faces[0, 1] = 99
+            page.reload()
+            page.wait_for_function("() => window.__p2_debug?.lesionViews().anatomical",
+                                   timeout=10000)
+            assert not page.evaluate("() => window.__p2_debug.lesionViews().anatomical.surface")
+            assert not errors, errors
         finally:
             browser.close()

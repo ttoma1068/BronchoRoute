@@ -543,14 +543,20 @@ body.walkthrough-active .walk-sim-label { display: block; }
 }
 #save-image-btn { background: var(--steel); border-color: var(--steel); color: #fff; }
 #save-image-btn:disabled { opacity: .55; cursor: progress; }
-#report-btn {
+#snapshot-btn, #report-btn {
   font: 500 12.5px/1 "IBM Plex Sans Condensed", sans-serif;
   letter-spacing: .03em;
   border: 1px solid var(--steel); border-radius: 6px;
   padding: 7px 10px; background: var(--steel); color: #fff; cursor: pointer;
 }
-#report-btn:disabled { opacity: .55; cursor: progress; }
-#report-btn[hidden] { display: none; }
+#snapshot-btn:disabled, #report-btn:disabled { opacity: .55; cursor: progress; }
+#snapshot-btn[hidden], #report-btn[hidden], #snapshot-list[hidden] { display: none; }
+#snapshot-list { display: flex; gap: 6px; overflow-x: auto; padding: 5px 0; }
+#snapshot-list figure { flex: 0 0 104px; position: relative; margin: 0; }
+#snapshot-list img { width: 104px; height: 62px; object-fit: contain; background: #101419; border-radius: 5px; }
+#snapshot-list figcaption, #snapshot-status { font-size: 12px; margin: 4px 0; }
+#snapshot-list button { position: absolute; right: 1px; top: 1px; background: #17242be6;
+  color: white; border: 1px solid #fff8; border-radius: 50%; width: 22px; height: 22px; cursor: pointer; }
 #save-image-btn:focus-visible,
 #report-btn:focus-visible,
 #record-btn:focus-visible, #record-stop:focus-visible,
@@ -682,6 +688,7 @@ body.walkthrough-active .walk-sim-label { display: block; }
     <h2>Export</h2>
     <div class="save-image-row">
       <button type="button" id="save-image-btn">Save image</button>
+      <button type="button" id="snapshot-btn" title="Capture the current view (S)" hidden>Add snapshot to PDF</button>
       <button type="button" id="report-btn" hidden>Report (pdf)</button>
       <button type="button" id="record-btn" hidden>Record</button>
       <button type="button" id="record-stop" hidden>Stop</button>
@@ -692,6 +699,8 @@ body.walkthrough-active .walk-sim-label { display: block; }
       <button type="button" id="spin-btn" hidden>Export spin</button>
       <button type="button" id="flythrough-cancel" hidden>Cancel</button>
     </div>
+    <p id="snapshot-status" role="status" hidden></p>
+    <div id="snapshot-list" aria-label="Snapshots in the report" hidden></div>
     <p id="record-status" role="status"></p>
     <p id="flythrough-reason" hidden></p>
     <p id="flythrough-status" role="status"></p>
@@ -728,7 +737,16 @@ body.walkthrough-active .walk-sim-label { display: block; }
 
 <dialog id="about-dialog" aria-labelledby="about-name">
   <h2 id="about-name">BronchoRoute</h2>
+  <p id="about-initiative">An independent research and development initiative in bronchoscopic navigation</p>
   <p>Version <span id="about-version"></span></p>
+  <section id="about-authors">
+    <h3>Authors</h3>
+    <p><strong>Valentin Nagacevschi</strong><br>
+      Technical Lead and Software Architect, London, UK.</p>
+    <p><strong>Tudor Toma, MD, PhD, FRCP</strong><br>
+      Consultant Respiratory Physician, London, UK.<br>
+      Clinical Lead and Co-creator</p>
+  </section>
   <p id="about-disclaimer">Research and education tool. Not a medical device. Not for diagnosis or treatment decisions.</p>
   <p><a id="about-licence" href="/LICENSE"></a></p>
   <p><a id="about-notices" href="/THIRD_PARTY_NOTICES.md">Third-party notices</a></p>
@@ -795,7 +813,9 @@ body.walkthrough-active .walk-sim-label { display: block; }
       <!-- prototype/ct_panes.js#cancelMark --></li>
     </ol>
     <p>A manual node is red in the CT panes and a small red node in Anatomical 3D. A detected nodule
-    keeps its amber marker. Click × to delete a manual node. The Reset case icon in the Case header
+    appears as an amber overlay of the segmented CT surface in Anatomical 3D. The overlay
+    can show through airways. Rotate the view to check depth and verify the contour on CT.
+    “Marker only” means no matching surface is available. Click × to delete a manual node. The Reset case icon in the Case header
     returns the case to the post-processing state.</p>
     <p>In the read-only viewer, the target list is read-only.
     <!-- prototype/ct_panes.js#wireSidebarControls --></p>
@@ -842,7 +862,12 @@ body.walkthrough-active .walk-sim-label { display: block; }
     keyboard.</p>
     <p>Press <kbd>V</kbd> to cycle inside, outside, and a split view with both halves. The split keeps
     the same camera position in both halves while you navigate.</p>
-    <p>Inside, you fly through the lumen. <kbd>↑</kbd> and <kbd>↓</kbd> move, hold Shift for faster
+    <p>Click <b>Simulated mucosa</b> to switch to the plain CT surface. Colour, texture and
+    reflections are illustrative. They provide no information about the patient's mucosa.
+    Saved images and fly-throughs use the selected appearance.</p>
+    <p>Inside, a fluorescent green line follows the planned airway centreline ahead of you.
+    It can appear as a point when viewed end-on. It stops at the airway endpoint, even if
+    the target lies further away. <kbd>↑</kbd> and <kbd>↓</kbd> move, hold Shift for faster
     movement, <kbd>Space</kbd> auto-plays and pauses at each fork, and <kbd>R</kbd> returns to the start.
     Drag on the scope clock to roll.</p>
     <p>Outside, the view shows the whole chest, upright and fitted to the window. Only the airway
@@ -863,7 +888,9 @@ body.walkthrough-active .walk-sim-label { display: block; }
     <h2 id="help-export">Export</h2>
     <p>The Export section appears on panels 2, 3 and 4. Save image writes a PNG of the panel. Record
     captures the panel as live video.</p>
-    <p>Export fly-through (panel 4) renders the route from its start to the target, frame by frame. It
+    <p>Export fly-through (panel 4) saves one MP4 with the endoluminal view on the left and the
+    airway tree on the right. Both show the same position up to the airway endpoint, regardless
+    of the current view. The displayed gap is the distance from that endpoint to the target. It
     stays disabled until a RouteTarget exists and the route has more than one point, and it waits while
     the realistic fork stills generate. The line under the button gives the reason.</p>
     <p>Export orbit (panel 2) turns the camera once around the tree. Export spin (panel 3) turns the
@@ -874,9 +901,13 @@ body.walkthrough-active .walk-sim-label { display: block; }
     <p>The desktop app writes MP4 video at 30 frames per second. A web browser has no MP4 encoder, so
     the app hides the video buttons there. Record still works in a browser for the Endoluminal panel and
     saves WebM.</p>
-    <p>Report (pdf) writes a printable summary of the current Case: source series, Lesion, Lymph-node
-    marks, RouteTarget, target gap, open review flags and limitations. It carries no patient
-    identifiers. In a browser it opens the same report for the print dialog.</p>
+    <p>In Endoluminal, release the arrow key to stop. Press <kbd>S</kbd> or click
+    <b>Add snapshot to PDF</b> to keep the current view. Repeat at each position.
+    The thumbnails show capture order. Click × to remove an image. Snapshots stay with the local
+    case until removed, including when you change the target.</p>
+    <p><b>Report (pdf)</b> combines the case summary, Anatomical 3D, the topology map and
+    every retained snapshot in one file. Check the report for identifying information before sharing.
+    In a browser, use Print and Save as PDF.</p>
     <p>The Realistic tissue option appears only when the realistic model is installed. It adds generated
     tissue frames to the fly-through export and is slow.</p>
   </section>
@@ -1315,6 +1346,8 @@ function resetSharedPositionToRoot() {
 let sceneTrail = null; // { points, end, target, gap, nodule, arc }
 let sceneTrailPromise = null;
 let lastSceneNodule = null;
+let sceneRevision = 0;
+let anatomicalSurface = null;
 
 function pickSceneNodule(layers) {
   const nodules = (layers || []).filter(layer => layer.name === "nodule");
@@ -1323,22 +1356,93 @@ function pickSceneNodule(layers) {
   return withIds[0] || nodules[0] || null;
 }
 
-// Panel 4 targets every nodule mesh vertex, so use the same vertices here.
-async function sceneNoduleTargets(base, layer) {
+// Preserve the route target vertices even if the triangle index is unavailable.
+async function readNodule(base, layer, center) {
+  const targets = [];
   try {
-    const buf = await (await fetch(`${base}/${layer.file}`, { cache: "no-cache" })).arrayBuffer();
-    const n = layer.vertices;
+    const res = await fetch(`${base}/${layer.file}`, { cache: "no-cache" });
+    if (!res.ok) throw new Error("Missing nodule");
+    const buf = await res.arrayBuffer();
+    const n = layer.vertices, count = layer.triangles;
+    if (!Number.isSafeInteger(n) || n < 1) throw new Error("Invalid vertex count");
     const f = new Float32Array(buf, 0, n * 3);
-    const out = [];
-    for (let i = 0; i < n; i++) {
-      out.push({ x: f[3 * i], y: f[3 * i + 1], z: f[3 * i + 2] });
+    if (!f.every(Number.isFinite)) throw new Error("Invalid vertices");
+    for (let i = 0; i < f.length; i += 3) {
+      targets.push({ x: f[i], y: f[i + 1], z: f[i + 2] });
     }
-    if (out.length) return out;
-  } catch (err) { /* fall back to the stored centre */ }
-  if (Array.isArray(layer.center_mm)) {
-    return [{ x: layer.center_mm[0], y: layer.center_mm[1], z: layer.center_mm[2] }];
+    // A legacy merged mask may contain several nodules. Never label it as one.
+    if (layer.id != null && Number.isSafeInteger(count) && count > 0 &&
+        buf.byteLength === 12 * (n + count)) {
+      const faces = new Uint32Array(buf, n * 12);
+      if (faces.every(index => index < n)) {
+        const vertices = targets.map(({x, y, z}) =>
+          sub(EndoRoute.sceneToRas([x, y, z], center), originMm));
+        return { targets, surface: { id: layer.id, vertices, faces } };
+      }
+    }
+  } catch (err) { /* no usable surface */ }
+  if (!targets.length && Array.isArray(layer.center_mm) && layer.center_mm.every(Number.isFinite)) {
+    const [x, y, z] = layer.center_mm;
+    targets.push({x, y, z});
   }
-  return [];
+  return { targets, surface: null };
+}
+
+// Render the original triangles as a translucent overlay on the schematic tree.
+// Cache the projection because the viewer also repaints while the camera is idle.
+function drawNoduleSurface(c) {
+  const mesh = anatomicalSurface;
+  if (!mesh || exportSkipsLesion()) return null;
+  const key = [W, H, ...c.right, ...c.up, ...c.forward, c.dist, c.panX, c.panY].join(",");
+  if (mesh.key !== key) {
+    const pts = mesh.vertices.map(v => project(v, c));
+    if (pts.some(p => !p)) return null;
+    let left = W, top = H, right = 0, bottom = 0;
+    for (const p of pts) {
+      left = Math.min(left, p.x); right = Math.max(right, p.x);
+      top = Math.min(top, p.y); bottom = Math.max(bottom, p.y);
+    }
+    const x = Math.max(0, Math.floor(left) - 1), y = Math.max(0, Math.floor(top) - 1);
+    const w = Math.min(W, Math.ceil(right) + 1) - x;
+    const h = Math.min(H, Math.ceil(bottom) + 1) - y;
+    if (w <= 0 || h <= 0) return null;
+    const tile = document.createElement("canvas");
+    const zoom = Math.min(2, 2048 / Math.max(w, h));
+    tile.width = Math.ceil(w * zoom);
+    tile.height = Math.ceil(h * zoom);
+    const g = tile.getContext("2d");
+    g.scale(tile.width / w, tile.height / h);
+    g.translate(-x, -y);
+    g.lineWidth = 0.45;
+    g.lineJoin = "round";
+    const { faces, vertices } = mesh;
+    const triangles = [];
+    for (let i = 0; i < faces.length; i += 3) {
+      const a = faces[i], b = faces[i+1], d = faces[i+2];
+      const normal = cross(sub(vertices[b], vertices[a]), sub(vertices[d], vertices[a]));
+      if (!hypot3(normal)) continue;
+      triangles.push({a, b, d, normal: norm(normal), depth: pts[a].z + pts[b].z + pts[d].z});
+    }
+    if (!triangles.length) return null;
+    triangles.sort((a, b) => b.depth - a.depth);
+    for (const t of triangles) {
+      const a = pts[t.a], b = pts[t.b], d = pts[t.d];
+      const n = t.normal;
+      const light = Math.abs(0.8 * dot(n, c.forward) + 0.36 * dot(n, c.right) - 0.48 * dot(n, c.up));
+      g.fillStyle = g.strokeStyle = `hsl(40 91% ${30 + light * 36}%)`;
+      g.beginPath();
+      g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.lineTo(d.x, d.y);
+      g.closePath(); g.fill(); g.stroke();
+    }
+    mesh.tile = { tile, x, y, w, h, right, top, bottom, left };
+    mesh.key = key;
+  }
+  const { tile, x, y, w, h } = mesh.tile;
+  ctx.save();
+  ctx.globalAlpha *= 0.86;
+  ctx.drawImage(tile, x, y, w, h);
+  ctx.restore();
+  return mesh.tile;
 }
 
 // Panel 4's fallback when the scene has no nodule mesh: the farthest leaf
@@ -1362,6 +1466,7 @@ async function ensureSceneTrail() {
   if (!SERVER_MODE || !window.EndoRoute) return null;
   if (sceneTrailPromise) return sceneTrailPromise;
   const base = `/case-web/${encodeURIComponent(CASE_ID)}`;
+  const revision = sceneRevision;
   sceneTrailPromise = (async () => {
     try {
       // 204 means the Case has no built scene: the server sends it instead of
@@ -1371,8 +1476,8 @@ async function ensureSceneTrail() {
         fetch(`${base}/scene.json`, { cache: "no-cache" }).then(getJson),
         fetch(`${base}/graph.json`, { cache: "no-cache" }).then(getJson),
       ]);
-      if (!scene || !graph) return null;
-      const layer = pickSceneNodule(scene.layers);
+      if (!scene || revision !== sceneRevision) return null;
+      const center = scene.center_mm || [0, 0, 0];
       // A confirmed manual Lesion replaces the scene nodule as the destination,
       // so the trail reaches the airway point closest to that Lesion.
       const lesionRas = A && A.lesion && Array.isArray(A.lesion.ras_mm)
@@ -1380,15 +1485,25 @@ async function ensureSceneTrail() {
       // routeToTarget reads target points as {x, y, z}.
       const lesionScene = lesionRas
         ? EndoRoute.rasToScene(lesionRas, scene.center_mm || [0, 0, 0]) : null;
+      // Confirmed candidates keep the existing centre-based route. Only an
+      // exact component id with the same CT centre may supply their surface.
+      // The scene writer rounds centres to 0.01 mm. Allow only rounding error.
+      const layer = lesionScene
+        ? (scene.layers || []).find(l => l.name === "nodule" && l.id != null &&
+            A.lesion.source === "nodule" && String(l.id) === String(A.lesion.candidate_id) &&
+            Array.isArray(l.center_mm) && l.center_mm.length === 3 &&
+            l.center_mm.every((v, i) => Number.isFinite(v) && Math.abs(v - lesionScene[i]) <= 0.006))
+        : pickSceneNodule(scene.layers);
+      const data = layer ? await readNodule(base, layer, center) : null;
+      if (revision !== sceneRevision) return null;
+      anatomicalSurface = data && data.surface;
+      if (!graph) return null;
       const targets = lesionScene
         ? [{ x: lesionScene[0], y: lesionScene[1], z: lesionScene[2] }]
-        : (layer
-          ? await sceneNoduleTargets(base, layer)
-          : [farthestSceneLeaf(graph)].filter(Boolean));
+        : (data ? data.targets : [farthestSceneLeaf(graph)].filter(Boolean));
       if (!targets.length) return null;
       const r = EndoRoute.routeToTarget(graph, targets);
       if (!r) return null;
-      const center = scene.center_mm || [0, 0, 0];
       const toRel = p => {
         const ras = EndoRoute.sceneToRas(p, center);
         return [
@@ -1443,6 +1558,8 @@ function postEndoGoto(world) {
 // The confirmed Lesion is the new destination for every panel. Null restores
 // the scene nodule (or the farthest leaf) as the target.
 function resetSceneTrail() {
+  sceneRevision++;
+  anatomicalSurface = null;
   sceneTrail = null;
   sceneTrailPromise = null;
   lastSceneNodule = null;
@@ -1461,6 +1578,20 @@ function postLesionToEndo() {
 
 function drawSceneTrail(c) {
   lastSceneNodule = null;
+  const bounds = drawNoduleSurface(c);
+  if (bounds) {
+    const label = `target nodule ${anatomicalSurface.id}`;
+    const x = (bounds.left + bounds.right) / 2, y = (bounds.top + bounds.bottom) / 2;
+    const radiusPx = Math.max(bounds.right - x, bounds.bottom - y);
+    ctx.save();
+    ctx.fillStyle = "#90600d";
+    ctx.font = "11px IBM Plex Mono, monospace";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label + " · CT overlay", bounds.right + 6, y);
+    ctx.restore();
+    lastSceneNodule = { x, y, radiusPx, label, surface: true };
+  }
   if (!sceneTrail) return;
   const projected = sceneTrail.points.map(p => project(p, c));
   let started = false;
@@ -1500,7 +1631,7 @@ function drawSceneTrail(c) {
     ctx.fillText(`${sceneTrail.gap.toFixed(0)} mm`, tp.x + 8, tp.y - 6);
     ctx.restore();
   }
-  if (np) {
+  if (np && !bounds && !A.lesion && !exportSkipsLesion()) {
     const diameter = sceneTrail.nodule.diameterMm;
     const radiusPx = diameter ? Math.max(3, (diameter / 2) * np.f) : 6;
     const label = sceneTrail.nodule.id == null
@@ -1517,7 +1648,7 @@ function drawSceneTrail(c) {
     ctx.font = "10px IBM Plex Mono, monospace";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText(label, np.x + radiusPx + 6, np.y);
+    ctx.fillText(label + " · marker only", np.x + radiusPx + 6, np.y);
     ctx.restore();
     lastSceneNodule = { x: np.x, y: np.y, radiusPx, label };
   }
@@ -1880,6 +2011,10 @@ function drawAnatomicalLesion() {
   const rel = [ras[0] - origin[0], ras[1] - origin[1], ras[2] - origin[2]];
   const p = project(rel, viewCam());
   if (!p) return;
+  if (lastSceneNodule && lastSceneNodule.surface) {
+    lastAnatomicalLesion = { ...lastSceneNodule, diameterMm: A.lesion.diameter_mm };
+    return;
+  }
   // p.f is px per mm at this depth, the same scale as branch radius.
   const radiusMm = lesionRadiusMm(A.lesion);
   const radiusPx = Math.max(2, radiusMm * p.f);
@@ -1895,7 +2030,7 @@ function drawAnatomicalLesion() {
   ctx.fillStyle = "#B4522F";
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.fillText("Lesion", p.x + radiusPx + 6, p.y);
+  ctx.fillText("Lesion · marker only", p.x + radiusPx + 6, p.y);
   ctx.restore();
   lastAnatomicalLesion = {
     x: p.x, y: p.y, radiusPx, diameterMm: radiusMm * 2, label: "Lesion",
@@ -5746,7 +5881,13 @@ window.addEventListener("message", (ev) => {
     }
     return;
   }
-  if (data.type === "endo3d-ready") {
+  if (fromEndo && data.type === "endo3d-add-snapshot") {
+    addReportSnapshot();
+    return;
+  }
+  if (fromEndo && data.type === "endo3d-ready") {
+    endoFrame.dataset.ready = "yes";
+    syncSnapshotControls();
     // The first set-active can arrive before the iframe listens. Send it again.
     try {
       document.getElementById("endo3d-frame")
@@ -5825,6 +5966,11 @@ addEventListener("keydown", e => {
   if (document.querySelector("dialog[open]")) return;
   const tag = (e.target.tagName || "").toLowerCase();
   if (tag === "input" || tag === "textarea" || tag === "select" || e.target.isContentEditable) return;
+  if (variant === 1 && e.key.toLowerCase() === "s" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    e.preventDefault();
+    if (!e.repeat) addReportSnapshot();
+    return;
+  }
   if ((variant === 0 || variant === 2)
     && !e.metaKey && !e.ctrlKey && !e.altKey
     && (e.key === "e" || e.key === "E")) {
@@ -6340,10 +6486,15 @@ function setupRouteTargetPanel() {
     const res = await fetch(url);
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(routeTargetErrorDetail(body, res.status));
+    const previousLesion = JSON.stringify(A.lesion);
     for (const key of Object.keys(A)) {
       if (!Object.prototype.hasOwnProperty.call(body, key)) delete A[key];
     }
     Object.assign(A, body);
+    if (JSON.stringify(A.lesion) !== previousLesion) {
+      resetSceneTrail();
+      ensureSceneTrail().catch(() => null);
+    }
     CHILDREN.clear();
     for (const edge of A.edges) {
       if (!CHILDREN.has(edge.f)) CHILDREN.set(edge.f, []);
@@ -6595,12 +6746,10 @@ async function selectNoduleFromEndo(id, ras) {
       `/api/cases/${encodeURIComponent(CASE_ID)}/candidates/${encodeURIComponent(index)}/confirm`,
       { method: "POST" },
     );
-    const body = await res.json().catch(() => ({}));
     if (!res.ok) return;
     await fetch(`/api/cases/${encodeURIComponent(CASE_ID)}/route-target`, {
       method: "DELETE",
     });
-    A.lesion = body.lesion || null;
     await refreshCasePayload();
     renderNodeMarks();
     refreshRouteTargetPanel();
@@ -6711,7 +6860,7 @@ function exportViewKey() {
 function exportCaseId() {
   const candidates = [typeof CASE_ID === "string" ? CASE_ID : "", A && A.case];
   for (const value of candidates) {
-    if (typeof value === "string" && /^local-\d{3}$/.test(value)) return value;
+    if (typeof value === "string" && /^local-\d{3,}$/.test(value)) return value;
   }
   return "local-000";
 }
@@ -6755,6 +6904,7 @@ function syncSaveImageControl() {
   if (saveBtn) saveBtn.hidden = !on;
   const reportBtn = document.getElementById("report-btn");
   if (reportBtn) reportBtn.hidden = !SERVER_MODE;
+  syncSnapshotControls();
   const mode = !recordSession ? "idle" : (recordSession.stopping ? "stopping" : "recording");
   setRecordUi(mode);
   syncFlythroughUi();
@@ -7864,7 +8014,8 @@ function syncFlythroughUi() {
   if (btn) {
     btn.hidden = !onEndo || !canVideo;
     btn.disabled = busy || !!reason || !!gate;
-    btn.title = gate ? "Waiting for fork textures" : reason;
+    btn.title = gate ? "Waiting for fork textures" : reason ||
+      "Save one MP4 with the endoluminal view on the left and the airway tree on the right";
     btn.textContent = gate
       ? `Fork textures ${gate.done}/${gate.total}`
       : "Export fly-through";
@@ -7955,7 +8106,7 @@ async function renderEndo3dFlythrough(options, info) {
   for (let i = 0; i < poses.length; i += 1) {
     if (signal && signal.aborted) break;
     const result = await endo3dRequest({
-      type: "endo3d-render-at", s: poses[i], width, height,
+      type: "endo3d-render-at", s: poses[i], width, height, revision: info.revision,
     }, "endo3d-render-result");
     if (!result.dataUrl) throw new Error("Could not render the 3D view");
     const bytes = dataUrlToBytes(result.dataUrl);
@@ -8078,6 +8229,10 @@ async function startFlythrough() {
   if (blocked || exportViewKey() !== "endoluminal") return;
   const api = recordApi();
   const status = document.getElementById("flythrough-status");
+  if (!endo3dVisible()) {
+    if (status) status.textContent = "Both 3D views are required for fly-through export";
+    return;
+  }
   if (!api) {
     if (status) status.textContent = "Video export needs the desktop app";
     return;
@@ -8100,7 +8255,7 @@ async function startFlythrough() {
     return;
   }
   if (!started || started.saved === false || !started.recordingId) return;
-  if (exportViewKey() !== "endoluminal") {
+  if (exportViewKey() !== "endoluminal" || !endo3dVisible()) {
     try { await api.recordCancel({ recordingId: started.recordingId }); } catch (err) { /* view changed */ }
     return;
   }
@@ -8177,36 +8332,151 @@ document.getElementById("save-image-btn").addEventListener("click", () => {
     console.error(err);
   }
 });
-let reportBusy = false;
-document.getElementById("report-btn").addEventListener("click", async () => {
-  if (reportBusy || !SERVER_MODE || !CASE_ID) return;
-  const btn = document.getElementById("report-btn");
-  const status = document.getElementById("flythrough-status");
-  const name = exportReportFileName(new Date());
-  if (window.bronchoroute && typeof window.bronchoroute.saveReport === "function") {
-    reportBusy = true;
-    btn.disabled = true;
-    if (status) status.textContent = "Saving report…";
-    try {
-      const result = await window.bronchoroute.saveReport({
-        caseId: exportCaseId(),
-        defaultName: name,
-      });
-      if (status) status.textContent = result && result.saved ? "Report saved." : "";
-    } catch (err) {
-      if (status) status.textContent = String(err.message || err);
-    } finally {
-      reportBusy = false;
-      btn.disabled = false;
+let reportBusy = false, snapshotBusy = false;
+let snapshotItems = [];
+const reportButton = document.getElementById("report-btn");
+const snapshotButton = document.getElementById("snapshot-btn");
+const snapshotList = document.getElementById("snapshot-list");
+const snapshotStatus = document.getElementById("snapshot-status");
+const caseApi = "/api/cases/" + encodeURIComponent(CASE_ID);
+function syncSnapshotControls() {
+  snapshotButton.hidden = !SERVER_MODE || VIEWER_MODE || !endo3dVisible() ||
+    document.getElementById("endo3d-frame").dataset.ready !== "yes";
+  snapshotButton.disabled = reportBusy || snapshotBusy || !!flythroughSession;
+  reportButton.disabled = reportBusy || snapshotBusy;
+  snapshotList.hidden = !snapshotItems.length || !SERVER_MODE;
+  snapshotStatus.hidden = !SERVER_MODE || !snapshotStatus.textContent;
+  for (const button of snapshotList.querySelectorAll("button")) button.disabled = reportBusy || snapshotBusy;
+}
+async function loadSnapshots() {
+  const response = await fetch(caseApi + "/snapshots", {cache: "no-store"});
+  if (!response.ok) throw new Error("Could not load report snapshots.");
+  snapshotItems = await response.json();
+  snapshotList.replaceChildren();
+  snapshotItems.forEach((item, i) => {
+    const tile = document.createElement("figure");
+    const image = document.createElement("img");
+    image.src = item.image;
+    image.alt = "Snapshot " + (i+1) + " · " + item.view;
+    const caption = document.createElement("figcaption");
+    caption.textContent = (i+1) + " · " + item.station.toFixed(1) + " mm";
+    tile.append(image, caption);
+    if (!VIEWER_MODE) {
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "×";
+      remove.title = "Remove snapshot " + (i+1) + " from the report";
+      remove.setAttribute("aria-label", remove.title);
+      remove.onclick = () => changeSnapshots(item.id);
+      tile.append(remove);
     }
-    return;
+    snapshotList.append(tile);
+  });
+  const count = snapshotItems.length;
+  snapshotStatus.textContent = count ? count + (count === 1 ? " snapshot" : " snapshots") + " in report" : "";
+}
+function addReportSnapshot() {
+  if (endo3dVisible() && !snapshotButton.hidden && !snapshotButton.disabled) changeSnapshots(null);
+}
+async function changeSnapshots(removeId) {
+  if (VIEWER_MODE || reportBusy || snapshotBusy || !SERVER_MODE) return;
+  snapshotBusy = true;
+  const adding = removeId == null;
+  snapshotStatus.textContent = adding ? "Saving snapshot…" : "Removing snapshot…";
+  syncSnapshotControls();
+  try {
+    let response;
+    if (adding) {
+      const {snapshot} = await endo3dRequest({type:"endo3d-snapshot"}, "endo3d-snapshot-result");
+      if (!snapshot) throw new Error("Wait for the airway route to load, then try again.");
+      response = await fetch(caseApi + "/snapshots", {
+        method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(snapshot),
+      });
+    } else {
+      response = await fetch(caseApi + "/snapshots/" + removeId, {method:"DELETE"});
+    }
+    if (!response.ok) throw new Error("Could not update report snapshots.");
+    await loadSnapshots();
+    if (adding) snapshotList.scrollLeft = snapshotList.scrollWidth;
+  } catch (err) {
+    snapshotStatus.textContent = err.message;
+  } finally {
+    snapshotBusy = false;
+    syncSnapshotControls();
+    if (endo3dVisible()) document.getElementById("endo3d-frame").focus();
   }
-  // Browser fallback: open the printable report; save it as PDF from the dialog.
-  window.open(
-    `/api/cases/${encodeURIComponent(CASE_ID)}/report`,
-    "_blank",
-    "noopener",
-  );
+}
+snapshotButton.addEventListener("click", addReportSnapshot);
+if (SERVER_MODE) {
+  snapshotBusy = true;
+  loadSnapshots().catch(err => { snapshotStatus.textContent = err.message; })
+    .finally(() => { snapshotBusy = false; syncSnapshotControls(); });
+}
+
+// Fit both maps off-screen, even when neither has been opened yet.
+function reportMaps() {
+  const original = {...cam}, fitted = anatomicalFitDone, estimated = showEstimatedAirway;
+  const maps = {}, when = new Date();
+  try {
+    withExportFrame(true, true, () => {
+      W = 960; H = 600;
+      const canvas = document.createElement("canvas");
+      canvas.width = W * 2; canvas.height = H * 2;
+      ctx = canvas.getContext("2d", {alpha:false});
+      ctx.scale(2, 2);
+      showEstimatedAirway = false;
+      cam.dist = 650;
+      anatomicalFitDone = fitAnatomicalCamera();
+      if (!anatomicalFitDone) throw new Error("Could not fit the airway tree.");
+      paintExportView("anatomical", when);
+      maps.anatomical = canvas.toDataURL("image/jpeg", 0.96);
+      if (!topoLayout) buildTopology();
+      let radius = 85;
+      for (const point of topoLayout.values()) radius = Math.max(radius, Math.hypot(point.x, point.y));
+      cam.panX = cam.panY = 0;
+      cam.dist = DEFAULT_DIST * radius / (H * 0.39);
+      paintExportView("topology", when);
+      maps.topology = canvas.toDataURL("image/jpeg", 0.96);
+    });
+    return maps;
+  } finally {
+    Object.assign(cam, original);
+    anatomicalFitDone = fitted;
+    showEstimatedAirway = estimated;
+  }
+}
+reportButton.addEventListener("click", async () => {
+  if (reportBusy || snapshotBusy || !SERVER_MODE || !CASE_ID) return;
+  const status = document.getElementById("flythrough-status");
+  reportBusy = true;
+  syncSnapshotControls();
+  status.textContent = "Preparing report…";
+  try {
+    await ensureSceneTrail();
+    const maps = reportMaps();
+    if (typeof window.bronchoroute?.saveReport === "function") {
+      const result = await window.bronchoroute.saveReport({
+        caseId: CASE_ID, defaultName: exportReportFileName(new Date()), maps,
+      });
+      status.textContent = result?.saved ? "Report saved." : "";
+    } else {
+      const form = document.createElement("form");
+      form.method = "POST"; form.action = caseApi + "/report";
+      form.target = "_blank"; form.rel = "noopener";
+      for (const [name, value] of Object.entries(maps)) {
+        const field = document.createElement("input");
+        field.type = "hidden"; field.name = name; field.value = value;
+        form.append(field);
+      }
+      document.body.append(form); form.submit(); form.remove();
+      status.textContent = "";
+    }
+  } catch (err) {
+    status.textContent = err.message || "Could not save report.";
+  } finally {
+    reportBusy = false;
+    syncSnapshotControls();
+  }
 });
 document.getElementById("record-btn").addEventListener("click", () => {
   startRecording();
