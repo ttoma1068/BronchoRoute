@@ -112,7 +112,7 @@ def test_about_dialog(server):
         clinical = dialog.locator("#about-authors p").nth(1).inner_text()
         assert "Consultant Respiratory Physician, London, UK." in clinical
         assert "Clinical Lead and Co-creator" in clinical
-        assert "Technical Lead and Software Architect, London, UK." in text
+        assert "Technical Lead and AI Systems Architect, London, UK." in text
         assert "Research and education tool. Not a medical device. Not for diagnosis or treatment decisions." in text
         # inner_text follows CSS uppercase; the heading source is "Sponsors".
         assert page.locator("#about-sponsors-section h3").text_content() == "Sponsors"
