@@ -640,24 +640,25 @@ body.walkthrough-active .walk-sim-label { display: block; }
   <div class="group" id="g-node-marks" hidden>
     <div id="g-manual-lesion">
       <div class="group-head">
-        <h2>Lymph nodes</h2>
+        <h2>Additional nodules</h2>
         <button type="button" id="ct-mark-lesion" class="rail-icon-btn"
-          title="Mark a lymph node" aria-label="Mark lymph node">
+          title="Mark an additional nodule" aria-label="Mark additional nodule">
           <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false">
             <path d="M8 3v10M3 8h10" fill="none" stroke="currentColor"
               stroke-width="1.6" stroke-linecap="round"/>
           </svg>
         </button>
       </div>
-      <p class="hint" id="node-mark-hint">No targets yet. Click +, then click a point on any CT pane.</p>
+      <p class="hint" id="node-mark-hint">No additional nodules yet. Click +, then click a point on any CT pane.</p>
       <div id="node-mark-list"></div>
       <p id="node-mark-status" role="status"></p>
       <p id="ct-lesion-status" hidden></p>
     </div>
   </div>
 
-  <section class="group route-target-panel" id="route-target-panel" hidden aria-label="RouteTarget">
-    <h2>RouteTarget</h2>
+  <section class="group route-target-panel" id="route-target-panel" hidden aria-label="Route Target">
+    <h2>Route Target</h2>
+    <p id="route-target-name"></p>
     <dl class="readout"><dt>Target gap</dt><dd id="route-target-gap">—</dd></dl>
     <dl class="readout"><dt>Generation</dt><dd id="route-target-generation">—</dd></dl>
     <dl class="readout"><dt>Route length</dt><dd id="route-target-length">—</dd></dl>
@@ -796,14 +797,13 @@ body.walkthrough-active .walk-sim-label { display: block; }
   <section class="help-section" aria-labelledby="help-lesion">
     <h2 id="help-lesion">Mark a target</h2>
     <p>The Nodules section lists every detected nodule; select a row to make it the active Lesion.
-    The Lymph nodes section lists the nodes you mark by hand. It stays visible when a nodule or a
-    Lymph node is selected. When no node exists, the panel shows the instruction.</p>
+    Use Additional nodules to mark a target manually. Selecting a row makes that nodule the Route Target.</p>
     <ol>
       <li>Open a Case and select "1 CT panes".
       <!-- prototype/renderer.template.html:1219-1224 --></li>
-      <li>Click + in Lymph nodes. The status reads "Click a point on any CT pane".
+      <li>Click + in Additional nodules. The status reads "Click a point on any CT pane".
       <!-- prototype/ct_panes.js#startNodeMark, #updateLesionStatus --></li>
-      <li>Click a CT pane to place the node. Drag away from it to set the diameter. The node is saved
+      <li>Click a CT pane to place the marker. Drag away from it to set the diameter. The marker is saved
       when you release the pointer and it becomes the selected destination.
       <!-- prototype/ct_panes.js#onPointerDown, #onPointerMove, #onPointerUp, #confirmNodeMark --></li>
       <li>Click a row to select that target. The app re-plans the airway route to it and the target gap
@@ -812,18 +812,18 @@ body.walkthrough-active .walk-sim-label { display: block; }
       <li>Press Escape before clicking a pane to stop marking without saving.
       <!-- prototype/ct_panes.js#cancelMark --></li>
     </ol>
-    <p>A manual node is red in the CT panes and a small red node in Anatomical 3D. A detected nodule
+    <p>An additional nodule appears as a red marker in the CT panes and Anatomical 3D. A detected nodule
     appears as an amber overlay of the segmented CT surface in Anatomical 3D. The overlay
     can show through airways. Rotate the view to check depth and verify the contour on CT.
-    “Marker only” means no matching surface is available. Click × to delete a manual node. The Reset case icon in the Case header
+    “Marker only” means no matching surface is available. Click × to delete an additional nodule. The Reset case icon in the Case header
     returns the case to the post-processing state.</p>
     <p>In the read-only viewer, the target list is read-only.
     <!-- prototype/ct_panes.js#wireSidebarControls --></p>
   </section>
 
   <section class="help-section" aria-labelledby="help-routetarget">
-    <h2 id="help-routetarget">RouteTarget</h2>
-    <p>Confirm a lesion. The app then picks the RouteTarget for you: the reachable CT-seen
+    <h2 id="help-routetarget">Route Target</h2>
+    <p>Select a detected or additional nodule. The app routes to the reachable CT-seen
     centreline point with the smallest target gap. A tie goes to fewer generations, then a
     shorter route. The panel shows the chosen target gap, generation, route length and place.</p>
     <p>There are no candidate cards and no point picking. A target that is no longer reachable
@@ -913,9 +913,9 @@ body.walkthrough-active .walk-sim-label { display: block; }
   </section>
 
   <section class="help-section" aria-labelledby="help-distance">
-    <h2 id="help-distance">Distance to the lesion</h2>
+    <h2 id="help-distance">Distance to the selected target</h2>
     <p>In Anatomical 3D, press D (or click the D button) to colour the airway by its distance to the
-    Lesion: terracotta near, steel far. The legend shows the 0–60 mm scale. This is a display aid; it
+    selected target. Terracotta indicates near and steel indicates far. The legend shows the 0–60 mm scale. This is a display aid; it
     does not change the route.</p>
   </section>
 
@@ -941,9 +941,9 @@ body.walkthrough-active .walk-sim-label { display: block; }
     <p>The standalone viewer is the page at /. With LUNGNAV_VIEWER_ONLY=1 it is read-only.
     In that mode the app refuses writes and hides the edit controls.
     <!-- pipeline/paths.py:56-59; app/server.py:165-174; prototype/renderer.template.html:910-912, 4983 --></p>
-    <p>The read-only viewer shows the Lymph nodes actions disabled, blocks target selection and does not start image generation.
+    <p>The read-only viewer shows the Additional nodules actions disabled, blocks target selection and does not start image generation.
     <!-- prototype/ct_panes.js#wireSidebarControls; prototype/renderer.template.html:5327, 2477 --></p>
-    <p>The desktop app opens the edit page /renderer.template.html. It shows the Lymph nodes list and the other edit controls.
+    <p>The desktop app opens the edit page /renderer.template.html. It shows the Additional nodules list and the other edit controls.
     <!-- desktop/lib.js:150-155; desktop/main.js:742-743 --></p>
   </section>
 </template>
@@ -1255,7 +1255,7 @@ const tok = n => css.getPropertyValue(n).trim();
 
 const VARIANTS = [
   { key: "anatomical", name: "Anatomical 3D",
-    hint: "<button type='button' class='ct-key' id='view-e-key' title='Estimated airway'>E</button> Estimated airway · <button type='button' class='ct-key' id='view-d-key' title='Distance to lesion'>D</button> Distance to lesion · <kbd>V</kbd> view preset · <kbd>drag</kbd> pan · <kbd>Shift-drag</kbd> orbit · <kbd>scroll</kbd> zoom" },
+    hint: "<button type='button' class='ct-key' id='view-e-key' title='Estimated airway'>E</button> Estimated airway · <button type='button' class='ct-key' id='view-d-key' title='Distance to target'>D</button> Distance to target · <kbd>V</kbd> view preset · <kbd>drag</kbd> pan · <kbd>Shift-drag</kbd> orbit · <kbd>scroll</kbd> zoom" },
   { key: "endoluminal", name: "Endoluminal",
     hint: "<kbd>←</kbd><kbd>→</kbd> roll 5° · drag the scope clock · <kbd>↑</kbd><kbd>↓</kbd> fly · <kbd>Space</kbd> auto-play (pauses at forks) · <kbd>T</kbd> reset route · <kbd>M</kbd> aids · <kbd>Enter</kbd> back inside" },
   { key: "topology", name: "Topology map",
@@ -1263,7 +1263,7 @@ const VARIANTS = [
   { key: "ct-panes", name: "CT panes",
     hint: VIEWER_MODE
       ? "<span id=\"ct-overlay-keys\"></span> · <kbd>V</kbd> view · <kbd>click</kbd> crosshair · <kbd>wheel</kbd> scroll slice · <kbd>shift-drag</kbd> W/L"
-      : "<span id=\"ct-overlay-keys\"></span> · <kbd>V</kbd> view · <kbd>click</kbd> crosshair · <kbd>wheel</kbd> scroll slice · <kbd>shift-drag</kbd> W/L · Mark a node in any pane" },
+      : "<span id=\"ct-overlay-keys\"></span> · <kbd>V</kbd> view · <kbd>click</kbd> crosshair · <kbd>wheel</kbd> scroll slice · <kbd>shift-drag</kbd> W/L · Mark an additional nodule in any pane" },
   { key: "walkthrough", name: "Walk-through",
     hint: "Endoluminal + CT panes linked · <kbd>←</kbd><kbd>→</kbd> roll · <kbd>↑</kbd><kbd>↓</kbd> fly · pauses at forks" },
 ];
@@ -1478,17 +1478,17 @@ async function ensureSceneTrail() {
       ]);
       if (!scene || revision !== sceneRevision) return null;
       const center = scene.center_mm || [0, 0, 0];
-      // A confirmed manual Lesion replaces the scene nodule as the destination,
-      // so the trail reaches the airway point closest to that Lesion.
-      const lesionRas = A && A.lesion && Array.isArray(A.lesion.ras_mm)
-        ? A.lesion.ras_mm : null;
+      // A manually selected target takes precedence over the detected nodule.
+      const lesionRas = activeTargetRas();
+      const manual = activeNodeId() != null;
+      if (manual && !lesionRas) return null;
       // routeToTarget reads target points as {x, y, z}.
       const lesionScene = lesionRas
         ? EndoRoute.rasToScene(lesionRas, scene.center_mm || [0, 0, 0]) : null;
       // Confirmed candidates keep the existing centre-based route. Only an
       // exact component id with the same CT centre may supply their surface.
       // The scene writer rounds centres to 0.01 mm. Allow only rounding error.
-      const layer = lesionScene
+      const layer = manual ? null : lesionScene
         ? (scene.layers || []).find(l => l.name === "nodule" && l.id != null &&
             A.lesion.source === "nodule" && String(l.id) === String(A.lesion.candidate_id) &&
             Array.isArray(l.center_mm) && l.center_mm.length === 3 &&
@@ -1530,7 +1530,7 @@ async function ensureSceneTrail() {
         target: toRel([r.target.x, r.target.y, r.target.z]),
         gap: r.gap,
         arc,
-        nodule: lesionRas ? {
+        nodule: manual ? null : lesionRas ? {
           id: null,
           rel: toRel(centroid),
           diameterMm: Number(A.lesion.diameter_mm) || null,
@@ -1563,17 +1563,6 @@ function resetSceneTrail() {
   sceneTrail = null;
   sceneTrailPromise = null;
   lastSceneNodule = null;
-}
-
-function postLesionToEndo() {
-  const frame = document.getElementById("endo3d-frame");
-  if (!frame || !frame.contentWindow) return;
-  const ras = A && A.lesion && Array.isArray(A.lesion.ras_mm)
-    ? A.lesion.ras_mm : null;
-  try {
-    frame.contentWindow.postMessage(
-      { type: "endo3d-set-lesion", ras_mm: ras }, location.origin);
-  } catch (err) { /* not loaded */ }
 }
 
 function drawSceneTrail(c) {
@@ -1940,7 +1929,7 @@ function setShowEstimatedAirway(on) {
 }
 
 function setShowDistanceMap(on) {
-  showDistanceMap = !!on && !!(A && A.lesion && A.lesion.ras_mm);
+  showDistanceMap = !!on && !!activeTargetRas();
   const key = document.getElementById("view-d-key");
   if (key) {
     key.classList.toggle("on", showDistanceMap);
@@ -1983,7 +1972,7 @@ function drawDistanceLegend() {
   ctx.font = "10px IBM Plex Mono, monospace";
   ctx.textAlign = "left";
   ctx.textBaseline = "bottom";
-  ctx.fillText("Distance to lesion", x, y - 4);
+  ctx.fillText("Distance to target", x, y - 4);
   ctx.textBaseline = "top";
   ctx.fillText("0 mm", x, y + barH + 3);
   ctx.textAlign = "right";
@@ -2047,10 +2036,10 @@ function drawAnatomicalNodeMarks() {
     if (!mark || !Array.isArray(mark.p)) continue;
     const p = project(mark.p, c);
     if (!p) continue;
-    // A lymph node reads as a small fixed red node, independent of its
+    // An additional nodule reads as a small fixed red node, independent of its
     // measured diameter; the 2D panes keep the measured circle.
     const radiusPx = Math.max(2, NODE_MARK_RADIUS_MM * p.f);
-    const label = mark.label || `Node ${mark.id}`;
+    const label = mark.label || `Additional nodule ${mark.id}`;
     ctx.save();
     ctx.beginPath();
     ctx.arc(p.x, p.y, radiusPx, 0, Math.PI * 2);
@@ -2138,11 +2127,11 @@ function drawAnatomical(pose) {
   lastAnatomicalGap = null;
   const c = viewCam();
   const segs = [];
-  const distanceOn = showDistanceMap && !!(A.lesion && Array.isArray(A.lesion.ras_mm));
+  const distanceOn = showDistanceMap && !!activeTargetRas();
   let lesionRel = null;
   if (distanceOn) {
     const origin = A.origin_mm || [0, 0, 0];
-    const ras = A.lesion.ras_mm;
+    const ras = activeTargetRas();
     lesionRel = [ras[0] - origin[0], ras[1] - origin[1], ras[2] - origin[2]];
   }
   distanceMapDraws = 0;
@@ -2815,7 +2804,7 @@ let lastEndoAutoLook = { on: false, dist: null, angleDeg: null, yawDeg: 0 };
 function autoLookDirection(pos, tangent, upHint, phi) {
   let dir = tangent;
   const state = { on: false, dist: null, angleDeg: null, yawDeg: 0 };
-  const lesion = A && A.lesion && Array.isArray(A.lesion.ras_mm) ? A.lesion.ras_mm : null;
+  const lesion = activeTargetRas();
   if (lesion) {
     const origin = A.origin_mm || [0, 0, 0];
     const toLesion = [
@@ -4016,7 +4005,7 @@ function drawEndoluminalLesion(toView) {
 
 let lastEndoluminalNodeMarks = [];
 
-/** Lymph nodes as small red nodes in the endoluminal view. */
+/** Additional nodules as small red nodes in the endoluminal view. */
 function drawEndoluminalNodeMarks(toView) {
   lastEndoluminalNodeMarks = [];
   const marks = Array.isArray(A.node_marks) ? A.node_marks : [];
@@ -4043,7 +4032,7 @@ function drawEndoluminalNodeMarks(toView) {
       continue;
     }
     const radiusPx = Math.max(2, NODE_MARK_RADIUS_MM * scalePx);
-    const label = mark.label || `Node ${mark.id}`;
+    const label = mark.label || `Additional nodule ${mark.id}`;
     ctx.save();
     ctx.beginPath();
     ctx.arc(x, y, radiusPx, 0, Math.PI * 2);
@@ -4221,10 +4210,7 @@ function drawEndoluminalReveal(station, pathEnd, here) {
   revealDraws += 1;
   const tip = flyAt(pathEnd);
   const origin = A.origin_mm || [0, 0, 0];
-  const lesion = A.lesion && Array.isArray(A.lesion.ras_mm)
-    ? [A.lesion.ras_mm[0] - origin[0], A.lesion.ras_mm[1] - origin[1],
-       A.lesion.ras_mm[2] - origin[2]]
-    : null;
+  const lesion = activeTargetRas()?.map((v, i) => v - origin[i]) || null;
   const end = tip.p;
   const routePts = (A.fly && A.fly.p ? A.fly.p : []).slice(-30).map(p => p.slice(0, 3));
   const focus = lesion
@@ -5202,6 +5188,7 @@ function routeTargetLesionAnchor(lesionRas) {
 
 function drawTopologyLesion() {
   lastTopologyLesion = null;
+  if (activeNodeId() != null) return; // Draw the selected marker once, at its route anchor.
   // Panels 2 and 4 draw the case-web scene nodule. Use the same point here so
   // every panel marks one destination; fall back to the payload lesion.
   const origin = A.origin_mm || [0, 0, 0];
@@ -5246,7 +5233,7 @@ function drawTopologyLesion() {
   };
 }
 
-/* Lymph nodes stay visible in Topology at their nearest CT-seen airway. */
+/* Additional nodules stay visible in Topology at their nearest CT-seen airway. */
 function drawTopologyNodeMarks() {
   lastTopologyNodeMarks = [];
   if (!topoLayout) return;
@@ -5256,9 +5243,8 @@ function drawTopologyNodeMarks() {
   const marks = Array.isArray(A.node_marks) ? A.node_marks : [];
   for (const mark of marks) {
     if (!mark || !Array.isArray(mark.ras_mm)) continue;
-    const anchored = window.CtPanes.nearestCtSeenSample(
-      A.edges, A.origin_mm, mark.ras_mm,
-    );
+    const anchored = (String(mark.id) === activeNodeId() && routeTargetLesionAnchor(mark.ras_mm))
+      || window.CtPanes.nearestCtSeenSample(A.edges, A.origin_mm, mark.ras_mm);
     if (!anchored || !anchored.edge) continue;
     const a = topoLayout.get(anchored.edge.f);
     const b = topoLayout.get(anchored.edge.t);
@@ -5268,7 +5254,7 @@ function drawTopologyNodeMarks() {
       y: a.y + (b.y - a.y) * anchored.frac,
     };
     const pt = topoToScreen(local);
-    const label = mark.label || `Node ${mark.id}`;
+    const label = mark.label || `Additional nodule ${mark.id}`;
     ctx.save();
     ctx.fillStyle = "#E53935";
     ctx.beginPath();
@@ -5857,6 +5843,10 @@ window.addEventListener("message", (ev) => {
     }
     return;
   }
+  if (fromEndo && data.type === "endo3d-unavailable") {
+    if (variant === 1) setReadout({ gen: "—", rad: "—", togo: "—", turns: "—" });
+    return;
+  }
   if (data.type === "endo3d-position") {
     if (variant !== 1) return;
     const world = endo3dMessageToWorld(data);
@@ -5893,7 +5883,7 @@ window.addEventListener("message", (ev) => {
       document.getElementById("endo3d-frame")
         ?.contentWindow.postMessage({ type: "endo3d-set-active", active: true }, location.origin);
     } catch (err) { /* not loaded */ }
-    // The active target (Lesion or routed Lymph node) owns the Endoluminal trail.
+    // The active target (Lesion or routed Additional nodule) owns the Endoluminal trail.
     postActiveTargetToEndo();
     postNodesToEndo();
     // Hand the Anatomical position to a freshly loaded Endoluminal panel so
@@ -5982,8 +5972,8 @@ addEventListener("keydown", e => {
   if (variant === 0
     && !e.metaKey && !e.ctrlKey && !e.altKey
     && (e.key === "d" || e.key === "D")) {
-    if (!(A.lesion && A.lesion.ras_mm)) {
-      showViewerToast("Place a Lesion to map distance");
+    if (!activeTargetRas()) {
+      showViewerToast("Select a target to map distance");
     } else {
       setShowDistanceMap(!showDistanceMap);
       showViewerToast(showDistanceMap ? "Distance map on" : "Distance map off");
@@ -6275,8 +6265,7 @@ async function ensureCtPanes() {
         // panels 2 to 4 show the new trace; clear returns to the nodule trail.
         resetSceneTrail();
         ensureSceneTrail().catch(() => null);
-        postLesionToEndo();
-        // A new Lesion owns the route: drop a Lymph-node target first.
+        // A new Lesion owns the route: drop an additional nodule target first.
         const clearTarget = SERVER_MODE && CASE_ID
           ? fetch(`/api/cases/${encodeURIComponent(CASE_ID)}/route-target`, {
             method: "DELETE",
@@ -6285,6 +6274,7 @@ async function ensureCtPanes() {
         clearTarget
           .then(() => refreshCasePayload())
           .then(() => {
+            renderNodeMarks();
             refreshRouteTargetPanel();
             postNodesToEndo();
           })
@@ -6366,6 +6356,8 @@ async function syncEndo3d() {
   try {
     frame.contentWindow.postMessage({ type: "endo3d-set-active", active: true }, location.origin);
     if (!endo3dWasVisible) {
+      postActiveTargetToEndo();
+      postNodesToEndo();
       // Start flying with the arrows as soon as the view opens.
       frame.focus();
       frame.contentWindow.focus();
@@ -6398,9 +6390,9 @@ function render() {
   }
   const viewDKey = document.getElementById("view-d-key");
   if (viewDKey) {
-    const hasLesion = !!(A.lesion && A.lesion.ras_mm);
-    viewDKey.hidden = !hasLesion;
-    if (hasLesion) {
+    const hasTarget = !!activeTargetRas();
+    viewDKey.hidden = !hasTarget;
+    if (hasTarget) {
       viewDKey.classList.toggle("on", showDistanceMap);
       viewDKey.setAttribute("aria-pressed", showDistanceMap ? "true" : "false");
     }
@@ -6486,12 +6478,12 @@ function setupRouteTargetPanel() {
     const res = await fetch(url);
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(routeTargetErrorDetail(body, res.status));
-    const previousLesion = JSON.stringify(A.lesion);
+    const previousTarget = JSON.stringify([A.lesion, activeNodeId(), activeTargetRas()]);
     for (const key of Object.keys(A)) {
       if (!Object.prototype.hasOwnProperty.call(body, key)) delete A[key];
     }
     Object.assign(A, body);
-    if (JSON.stringify(A.lesion) !== previousLesion) {
+    if (JSON.stringify([A.lesion, activeNodeId(), activeTargetRas()]) !== previousTarget) {
       resetSceneTrail();
       ensureSceneTrail().catch(() => null);
     }
@@ -6519,6 +6511,7 @@ function setupRouteTargetPanel() {
       ctPanesApi.setRoute(A.route);
     }
     if (ctPanesApi && typeof ctPanesApi.drawAll === "function") ctPanesApi.drawAll();
+    postActiveTargetToEndo();
     postNodesToEndo();
   }
   refreshCasePayload = reloadCasePayload;
@@ -6531,6 +6524,11 @@ function setupRouteTargetPanel() {
     const hasNodeTarget = !!(
       rt && typeof rt.poi_kind === "string" && rt.poi_kind.startsWith("node:")
     );
+    const targetName = document.getElementById("route-target-name");
+    targetName.hidden = !hasNodeTarget;
+    targetName.textContent = hasNodeTarget
+      ? (activeMark()?.label || `Additional nodule ${activeNodeId()}`)
+      : "";
     panel.hidden = !(SERVER_MODE && (hasLesion || hasNodeTarget) && rt);
     if (!rt) {
       setRouteTargetStatus("", false);
@@ -6553,7 +6551,7 @@ function setupRouteTargetPanel() {
   refreshRouteTargetPanel();
 }
 
-/* ------------------------------------- Lymph nodes: one selectable target list */
+/* ------------------------------------- Additional nodules: one selectable target list */
 const NODE_MARK_INK = "#E53935";
 const NODE_MARK_RADIUS_MM = 3.5;
 
@@ -6562,29 +6560,12 @@ function targetListEl() { return document.getElementById("node-mark-list"); }
 function targetStatusEl() { return document.getElementById("node-mark-status"); }
 function targetHintEl() { return document.getElementById("node-mark-hint"); }
 
-function postPoiToEndo(ras) {
-  const frame = document.getElementById("endo3d-frame");
-  if (!frame || !frame.contentWindow || !Array.isArray(ras)) return;
-  try {
-    frame.contentWindow.postMessage(
-      { type: "endo3d-set-lesion", ras_mm: ras },
-      location.origin,
-    );
-  } catch (_) { /* iframe not loaded */ }
-}
-
 function postActiveTargetToEndo() {
-  const rt = A.route_target;
-  if (
-    rt
-    && typeof rt.poi_kind === "string"
-    && rt.poi_kind.startsWith("node:")
-    && Array.isArray(rt.poi_ras_mm)
-  ) {
-    postPoiToEndo(rt.poi_ras_mm);
-    return;
-  }
-  postLesionToEndo();
+  const frame = document.getElementById("endo3d-frame");
+  const ras = activeTargetRas();
+  const label = activeMark()?.label;
+  frame?.contentWindow?.postMessage(
+    { type: "endo3d-set-lesion", ras_mm: ras, label }, location.origin);
 }
 
 function postNodesToEndo() {
@@ -6610,6 +6591,16 @@ function fmtMm(value) {
   return Number.isFinite(n) ? n.toFixed(1) : "—";
 }
 
+function activeTargetRas() {
+  if (activeNodeId() != null) return A.route_target?.poi_ras_mm || activeMark()?.ras_mm || null;
+  return A.lesion?.ras_mm || null;
+}
+
+function activeMark() {
+  const id = activeNodeId();
+  return (A.node_marks || []).find(mark => mark && String(mark.id) === id);
+}
+
 function activeNodeId() {
   const rt = A.route_target;
   const kind = rt && typeof rt.poi_kind === "string"
@@ -6627,7 +6618,7 @@ function targetItems() {
     items.push({
       kind: "node",
       id: mark.id,
-      label: mark.label || `Lymph node ${mark.id}`,
+      label: mark.label || `Additional nodule ${mark.id}`,
       detail: `Ø ${fmtMm(mark.diameter_mm)} mm`,
       diameter: Number(mark.diameter_mm),
       ras: mark.ras_mm,
@@ -6686,7 +6677,7 @@ function renderNodeMarks() {
       const del = document.createElement("span");
       del.className = "node-mark-delete";
       del.textContent = "×";
-      del.title = "Delete lymph node";
+      del.title = "Delete additional nodule";
       del.setAttribute("role", "button");
       del.setAttribute("aria-label", `Delete ${item.label}`);
       del.addEventListener("click", (event) => {
@@ -6753,8 +6744,6 @@ async function selectNoduleFromEndo(id, ras) {
     await refreshCasePayload();
     renderNodeMarks();
     refreshRouteTargetPanel();
-    postLesionToEndo();
-    postNodesToEndo();
   } catch (err) {
     const status = targetStatusEl();
     if (status) status.textContent = String(err.message || err);
@@ -6765,22 +6754,22 @@ async function routeToNodeMark(nodeId) {
   const status = targetStatusEl();
   if (!SERVER_MODE || !CASE_ID) return;
   try {
+    if (status) status.textContent = "";
     const res = await fetch(
       `/api/cases/${encodeURIComponent(CASE_ID)}/nodes/${encodeURIComponent(nodeId)}/route`,
       { method: "POST" },
     );
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
-      if (status) status.textContent = body.detail || "Could not route to node.";
+      await refreshCasePayload();
+      renderNodeMarks();
+      refreshRouteTargetPanel();
+      if (status) status.textContent = body.detail || "Could not route to additional nodule.";
       return;
     }
-    resetSceneTrail();
     await refreshCasePayload();
-    const mark = (A.node_marks || []).find(item => item && String(item.id) === String(nodeId));
     renderNodeMarks();
     refreshRouteTargetPanel();
-    if (mark) postPoiToEndo(mark.ras_mm);
-    postNodesToEndo();
   } catch (err) {
     if (status) status.textContent = String(err.message || err);
   }
@@ -6796,13 +6785,12 @@ async function deleteNodeMark(nodeId) {
     );
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
-      if (status) status.textContent = body.detail || "Could not delete node.";
+      if (status) status.textContent = body.detail || "Could not delete additional nodule.";
       return;
     }
     await refreshCasePayload();
     renderNodeMarks();
     refreshRouteTargetPanel();
-    postLesionToEndo();
   } catch (err) {
     if (status) status.textContent = String(err.message || err);
   }
@@ -6820,7 +6808,7 @@ async function addNodeMarkAtCrosshair() {
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
-      if (status) status.textContent = body.detail || "Could not add node.";
+      if (status) status.textContent = body.detail || "Could not add additional nodule.";
       return;
     }
     await refreshCasePayload();
@@ -8129,6 +8117,7 @@ async function renderFlythrough(options) {
   if (!offlineFrameSize(width, height)) throw new Error("Unsupported record size");
   if (endo3dVisible()) {
     const info = await endo3dRequest({ type: "endo3d-route-info" }, "endo3d-route-result");
+    if (info.error) throw new Error(info.error);
     return renderEndo3dFlythrough({
       width,
       height,

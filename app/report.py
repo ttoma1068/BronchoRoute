@@ -1,8 +1,8 @@
 """Printable Case report from live case data.
 
 The version report (`app.versions.render_version_report`) renders a frozen
-snapshot only. This report covers the current Case: the Lesion, Lymph-node
-marks, and the active RouteTarget, so a clinician can save the plan to PDF
+snapshot only. This report covers the current Case: the Lesion, additional
+nodules, and the active RouteTarget, so a clinician can save the plan to PDF
 before any sign-off.
 """
 
@@ -68,6 +68,8 @@ def render_case_report(case_id: str, case: dict | None = None, *, maps: dict | N
     except (ReviewBlocked, UnknownCase, FileNotFoundError, ValueError):
         payload = {}
 
+    route = _route_summary(case, payload)
+    manual_target = str(route.get("poi_kind")).startswith("node:")
     lesion = case.get("lesion") if isinstance(case.get("lesion"), dict) else {}
     lesions = lesion_entries(case)
     lesion_rows = []
@@ -82,7 +84,7 @@ def render_case_report(case_id: str, case: dict | None = None, *, maps: dict | N
             f"<td>{index}</td>"
             f"<td>{_esc(_fmt_ras(item.get('ras_mm')))}</td>"
             f"<td>{_esc(_fmt_mm(item.get('diameter_mm')))} mm</td>"
-            f"<td>{'active' if active else '—'}</td>"
+            f"<td>{'active' if active and not manual_target else '—'}</td>"
             "</tr>"
         )
     lesions_html = "".join(lesion_rows)
@@ -93,7 +95,6 @@ def render_case_report(case_id: str, case: dict | None = None, *, maps: dict | N
         if lesions_html else "<p>No Lesion.</p>"
     )
     marks = case.get("node_marks") if isinstance(case.get("node_marks"), list) else []
-    route = _route_summary(case, payload)
     generated = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
     spacing = _series_field(case, "spacing_mm")
@@ -110,7 +111,7 @@ def render_case_report(case_id: str, case: dict | None = None, *, maps: dict | N
         active = route.get("poi_kind") == f"node:{node_id}"
         node_rows.append(
             "<tr>"
-            f"<td>{_esc(mark.get('label') or f'Lymph node {node_id}')}</td>"
+            f"<td>{_esc(mark.get('label') or f'Additional nodule {node_id}')}</td>"
             f"<td>{_esc(_fmt_mm(mark.get('diameter_mm')))} mm</td>"
             f"<td>{_esc(_fmt_ras(mark.get('ras_mm')))}</td>"
             f"<td>{'active target' if active else '—'}</td>"
@@ -120,7 +121,7 @@ def render_case_report(case_id: str, case: dict | None = None, *, maps: dict | N
         "<table><tr><th>Mark</th><th>Diameter</th><th>RAS mm</th><th>Route</th></tr>"
         + "".join(node_rows)
         + "</table>"
-        if node_rows else "<p>No Lymph-node marks.</p>"
+        if node_rows else "<p>No additional nodules.</p>"
     )
 
     review = payload.get("review") if isinstance(payload.get("review"), list) else []
@@ -139,7 +140,7 @@ def render_case_report(case_id: str, case: dict | None = None, *, maps: dict | N
     poi_label = "Lesion"
     if isinstance(route.get("poi_kind"), str) and route["poi_kind"].startswith("node:"):
         node_id = route["poi_kind"].split(":", 1)[1]
-        poi_label = f"Lymph node {node_id}"
+        poi_label = f"Additional nodule {node_id}"
         for mark in marks:
             if isinstance(mark, dict) and str(mark.get("id")) == node_id:
                 poi_label = str(mark.get("label") or poi_label)
@@ -195,7 +196,7 @@ def render_case_report(case_id: str, case: dict | None = None, *, maps: dict | N
   <h2>Lesions</h2>
   {lesions_table}
 
-  <h2>Lymph-node marks</h2>
+  <h2>Additional nodules</h2>
   {nodes_html}
 
   <h2>Route</h2>

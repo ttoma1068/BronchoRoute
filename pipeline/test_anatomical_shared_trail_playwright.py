@@ -383,3 +383,60 @@ def test_selected_surface_and_marker_fallback(lesion_server):
             assert not errors, errors
         finally:
             browser.close()
+
+
+def test_additional_nodule_redirects_live_endoluminal_view(tmp_path):
+    """A saved manual target replaces the default scene destination in both panels."""
+    from test_lesion_playwright import _api_call, _seed
+
+    _seed(tmp_path)
+    _scene_assets(tmp_path)
+    scene_path = tmp_path / "data/extracted/local/local-001/web/scene.json"
+    scene = json.loads(scene_path.read_text())
+    scene["center_mm"] = [-16, 162, 218]
+    scene_path.write_text(json.dumps(scene))
+    home = tmp_path / "fake_home"
+    home.mkdir()
+    env = {**os.environ, "HOME": str(home), "LUNGNAV_PIPELINE_ROOT": str(tmp_path)}
+    env.pop("PYTHONPATH", None)
+    sync_playwright = _playwright_or_skip()
+    with _server(env) as base, sync_playwright() as playwright:
+        _api_call(base, "PUT", "/api/clinician", {"role": "Radiologist", "initials": "A.B."})
+        for ras in ([4, 18, 36], [32, 10, 34], [16, 18, 62]):
+            _api_call(base, "PUT", "/api/cases/local-001/nodes", {"ras_mm": ras, "diameter_mm": 8})
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport=VIEWPORT)
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        try:
+            page.goto(f"{base}/renderer.template.html?case=local-001&allow_review=1&debug=1&variant=anatomical")
+            page.wait_for_function("() => window.__p2_debug?.sceneTrail()")
+            page.evaluate("() => window.__p2_debug.setVariant(1)")
+            frame = _endo_frame(page)
+            frame.wait_for_function("() => window.__endoDebug.trail()?.path.at(-1) === 4")
+            for number, endpoint in [(1, 3), (2, 5)]:
+                frame.evaluate("() => window.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowUp'}))")
+                frame.wait_for_function("() => window.__endoDebug.progress() > 1", timeout=8000)
+                frame.evaluate("() => window.dispatchEvent(new KeyboardEvent('keyup', {key: 'ArrowUp'}))")
+                if number == 2:
+                    page.evaluate("() => window.__p2_debug.setVariant(0)")
+                page.locator(".target-select").filter(has_text=f"Additional nodule {number}").click()
+                page.wait_for_function("id => window.AIRWAY.route_target?.poi_kind === 'node:' + id",
+                                       arg=number, timeout=10000)
+                page.evaluate("() => window.__p2_debug.setVariant(1)")
+                frame.wait_for_function("n => window.__endoDebug.trail()?.path.at(-1) === n",
+                                        arg=endpoint, timeout=8000)
+                page.wait_for_function("n => window.__p2_debug.sceneTrail()?.path.at(-1) === n",
+                                       arg=endpoint, timeout=8000)
+                trail = frame.evaluate("() => window.__endoDebug.trail()")
+                assert trail["gap"] == pytest.approx(0)
+                assert frame.evaluate("() => window.__endoDebug.progress()") == 0
+                assert frame.evaluate("() => window.__endoDebug.viewMode()") == "split"
+            page.locator(".target-select").filter(has_text="Additional nodule 3").click()
+            frame.wait_for_function("() => !window.__endoDebug.trail()", timeout=8000)
+            frame.locator("#hud").filter(has_text="No endoluminal route available").wait_for(timeout=8000)
+            page.locator(".target-select").filter(has_text="Additional nodule 1").click()
+            frame.wait_for_function("() => window.__endoDebug.trail()?.path.at(-1) === 3", timeout=8000)
+            assert not errors, errors
+        finally:
+            browser.close()

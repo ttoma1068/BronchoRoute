@@ -309,7 +309,7 @@ class LesionBody(BaseModel):
 
 
 class NodeBody(LesionBody):
-    """A Lymph-node mark: a point with a diameter and a short label."""
+    """An additional nodule: a point with a diameter and a short label."""
 
     label: str | None = Field(default=None, max_length=40)
 
@@ -1058,7 +1058,7 @@ def api_delete_lesion(case_id: str):
 
 @app.put("/api/cases/{case_id}/nodes")
 async def api_add_node(case_id: str, request: Request):
-    """Add a Lymph-node mark. The shared crosshair supplies its position."""
+    """Add an additional nodule. The shared crosshair supplies its position."""
     clinician = _require_clinician()
     body = await _json_body(request)
     try:
@@ -1087,7 +1087,7 @@ def api_delete_node(case_id: str, node_id: int):
 
 @app.post("/api/cases/{case_id}/nodes/{node_id}/route")
 def api_route_to_node(case_id: str, node_id: int):
-    """Make a Lymph-node mark the active RouteTarget POI."""
+    """Make an additional nodule the active RouteTarget POI."""
     clinician = _require_clinician()
     try:
         result = route_to_node_mark(case_id, node_id, clinician["clinician"])
