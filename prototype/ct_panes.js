@@ -500,6 +500,8 @@ window.CtPanes = (function () {
     function syncLesionControls() {
       const mark = document.getElementById("ct-mark-lesion");
       if (mark) mark.disabled = readOnly || marking;
+      const ln = document.getElementById("ct-mark-lymph");
+      if (ln) ln.disabled = readOnly || marking;
       const clear = document.getElementById("ct-clear-lesion");
       if (clear) {
         // The read-only viewer keeps the control visible but disabled.
@@ -609,7 +611,9 @@ window.CtPanes = (function () {
       return !!(lesion && lesion.source === "nodule");
     }
 
-    function startNodeMark() {
+    let lymphMark = false;
+    function startNodeMark(kind) {
+      lymphMark = kind === "lymph";
       if (readOnly) return;
       marking = true;
       markingKind = "node";
@@ -632,7 +636,9 @@ window.CtPanes = (function () {
       if (marking && provisional) {
         text = `Ø ${provisionalDiameter.toFixed(1)} mm`;
       } else if (marking) {
-        text = "Click a point on any CT pane";
+        text = lymphMark && markingKind === "node"
+          ? "Click the lymph node centre on CT and drag to set diameter."
+          : "Click a point on any CT pane";
       }
       if (text != null) {
         for (const id of ["node-mark-status", "ct-lesion-status"]) {
@@ -709,13 +715,20 @@ window.CtPanes = (function () {
     }
 
     async function confirmNodeMark() {
+      let label;
+      if (lymphMark) {
+        const labels = new Set((airway.node_marks || []).map(mark => mark.label));
+        let n = 1;
+        while (labels.has("Lymph node " + n)) n++;
+        label = "Lymph node " + n;
+      }
       let res;
       try {
         res = await fetch(`/api/cases/${encodeURIComponent(caseId)}/nodes`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            ras_mm: provisional,
+            ras_mm: provisional, label,
             diameter_mm: Math.round(provisionalDiameter * 10) / 10,
           }),
         });
@@ -1073,7 +1086,7 @@ window.CtPanes = (function () {
         lesionDraw[key] = drawOneLesion(
           ctx, map, fit, fixed, provisional, provisionalDiameter,
           nodeMarking ? NODE_MARK_2D : "#e85d4c",
-          nodeMarking ? "Additional nodule" : "Lesion",
+          nodeMarking ? (lymphMark ? "Lymph node" : "Additional nodule") : "Lesion",
         );
         return;
       }

@@ -22,6 +22,15 @@
     #wall { position:fixed; top:14px; left:16px; padding:6px 10px; border-radius:6px;
       border:1px solid #ffffff40; background:#101319bd; color:#fff; cursor:pointer;
       font:12px system-ui; }
+    #wall-controls {position:fixed;left:16px;top:51px;max-width:calc(100vw - 48px);
+      padding:8px 10px;border-radius:8px;background:#0b141fee;border:1px solid #ffffff36;
+      color:#fff;font:12px/1.5 system-ui;z-index:3}
+    #wall-controls label {display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+    #wall-opacity {width:clamp(64px,9vw,115px);accent-color:#69e0bd;cursor:pointer}
+    #wall-value {width:32px;font-variant-numeric:tabular-nums}
+    #wall-toggle {border:0;background:#98f1d8;color:#12242b;padding:4px 8px;cursor:pointer;
+      border-radius:5px;font:600 12px system-ui}
+    #wall-key {padding-top:6px;color:#d9e3eb}
     #wall:hover { background:#252b33; }
     #legend { display:none !important; }
     #legend i { display:inline-block; width:9px; height:9px; border-radius:50%; margin:0 5px 0 12px; }
@@ -45,6 +54,15 @@
     <div class="gap"><b id="f-gap"></b><span id="l-gap">short of the target</span></div>
   </div>
   <button id="wall" hidden title="Switch between simulated shading and the plain CT surface"></button>
+  <div id="wall-controls" hidden>
+    <label>Wall opacity <input type="range" min="0" max="100" step="5" value="100" id="wall-opacity">
+      <output id="wall-value" for="wall-opacity">100%</output></label>
+    <button id="wall-toggle" type="button">See through</button>
+    <div id="wall-key" hidden><b>Projected through wall · depth uncertain</b><br>
+      <span style="color:#ffca59">● CT nodule</span> &nbsp;
+      <span style="color:#4eeafa">◆ Lymph node mark</span><br>
+      <span style="color:#ff899d">◆ Other mark</span> · Symbols are not to scale</div>
+  </div>
   <div id="legend"></div>
   <canvas id="clocks" width="260" height="170"></canvas>
   <div id="mini"></div>
@@ -212,7 +230,7 @@
       grain.needsUpdate = true;
       return new THREE.ShaderMaterial({
         side: THREE.DoubleSide,
-        uniforms: { grain: { value: grain }, exposureRadius: { value: 5 } },
+        uniforms: { wallOpacity: {value:1}, grain: { value: grain }, exposureRadius: { value: 5 } },
         vertexShader: `
           varying vec3 wallMm, viewPoint, wallNormal;
           void main() {
@@ -225,6 +243,7 @@
         fragmentShader: `
           uniform highp sampler3D grain;
           uniform float exposureRadius;
+          uniform float wallOpacity;
           varying vec3 wallMm, viewPoint, wallNormal;
           float noiseAt(float spacing) {
             vec3 p = wallMm / (64.0 * spacing);
@@ -255,14 +274,70 @@
             sheen += pow(h, 165.0) * (0.95 + soft);
             radiance += vec3(1.0,0.94,0.89) * sheen * falloff;
             radiance += vec3(0.006,0.002,0.0015);
-            gl_FragColor = vec4(radiance / (1.0 + radiance * 0.48), 1.0);
+            gl_FragColor = vec4(radiance / (1.0 + radiance * 0.48), wallOpacity);
             #include <colorspace_fragment>
           }`,
       });
     }
     const simulatedWall = renderer.capabilities.isWebGL2 ? makeWallMaterial() : null;
     let simulateWall = !!simulatedWall;
+    // Render CT surfaces and symbolic marks first. A depth-only pass keeps
+    // just the nearest wall and still clips the centreline at airway bends.
+    const contextLayer = new THREE.Group();
+    contextLayer.renderOrder = -3;
+    contextLayer.visible = false;
+    world.add(contextLayer);
+    const depthWall = new THREE.Mesh(airways.geometry, new THREE.MeshBasicMaterial({
+      colorWrite: false, side: THREE.DoubleSide
+    }));
+    depthWall.renderOrder = -2;
+    depthWall.visible = false;
+    world.add(depthWall);
+    function contextColour(color) {
+      return new THREE.MeshPhongMaterial({color, emissive:color, emissiveIntensity:0.36,
+        specular:0x222222, side:THREE.DoubleSide, fog:false});
+    }
+    const lesionMat = contextColour(0xf6a81b);
+    const lymphMat = contextColour(0x10cde1);
+    const manualMat = contextColour(0xef4665);
+    for (const mesh of noduleMeshes) contextLayer.add(new THREE.Mesh(mesh.geometry, lesionMat));
+    const markContext = new THREE.Group();
+    markContext.renderOrder = -3;
+    contextLayer.add(markContext);
+    const markSymbol = new THREE.OctahedronGeometry(1.7);
+    function addContextMark(point, lymph) {
+      const symbol = new THREE.Mesh(markSymbol, lymph ? lymphMat : manualMat);
+      symbol.position.fromArray(point);
+      markContext.add(symbol);
+    }
+    let wallAlpha = 1;
+    function contextCaption() {
+      return 'Through wall · ' + Math.round(100*wallAlpha) + '% opacity · projected targets';
+    }
+    function setWallOpacity(percent) {
+      wallAlpha = Math.max(0, Math.min(100, percent)) / 100;
+      $('wall-opacity').value = Math.round(wallAlpha*100);
+      $('wall-value').textContent = $('wall-opacity').value + '%';
+      $('wall-key').hidden = wallAlpha === 1;
+      $('wall-toggle').textContent = wallAlpha === 1 ? 'See through' : 'Opaque';
+      for (const mat of [plainAirMat, simulatedWall]) {
+        if (!mat) continue;
+        const transparent = wallAlpha < 1;
+        if (mat.transparent !== transparent) {
+          mat.transparent = transparent;
+          mat.forceSinglePass = true;
+          mat.needsUpdate = true;
+        }
+        mat.opacity = wallAlpha;
+      }
+      if (simulatedWall) simulatedWall.uniforms.wallOpacity.value = wallAlpha;
+    }
+    $('wall-opacity').oninput = e => setWallOpacity(e.target.valueAsNumber);
+    $('wall-toggle').onclick = () => { setWallOpacity(wallAlpha === 1 ? 35 : 100); $("wall-toggle").blur(); };
+    $('wall-opacity').addEventListener('keydown', e => { if (e.key.startsWith("Arrow")) e.stopPropagation(); });
+    $("wall-opacity").addEventListener("pointerup", e => e.target.blur());
     function refreshWallControl() {
+      $('wall-controls').hidden = viewMode === 'outside';
       $('wall').hidden = !simulatedWall || viewMode === 'outside';
       $('wall').textContent = simulateWall ? 'Simulated mucosa' : 'Plain CT surface';
       $('wall').setAttribute('aria-pressed', String(simulateWall));
@@ -362,13 +437,17 @@ let lastPostedView = viewMode; // the parent hears about changes only
     world.add(routeGroup, nodeGroup); mini.add(miniRoute);
     function setNodeMarks(nodes) {
       clearGroup(nodeGroup);
+      markContext.clear();
       const centre = sceneInfo.center_mm || [0, 0, 0];
       for (const node of Array.isArray(nodes) ? nodes : []) {
         if (!node || !Array.isArray(node.ras_mm) || node.ras_mm.length < 3) continue;
+        if (node.ras_mm.length !== 3 || !node.ras_mm.every(Number.isFinite)) continue;
         const p = EndoRoute.rasToScene(node.ras_mm, centre);
+        const lymph = /^lymph node\b/i.test(node.label || '');
+        addContextMark(p, lymph);
         const mesh = new THREE.Mesh(
           new THREE.SphereGeometry(3.5, 16, 12),
-          new THREE.MeshBasicMaterial({ color: 0xe53935, depthTest: false }),
+          new THREE.MeshBasicMaterial({ color: lymph ? 0x10cde1 : 0xe53935, depthTest: false }),
         );
         mesh.position.set(p[0], p[1], p[2]);
         mesh.renderOrder = 30;
@@ -586,6 +665,8 @@ let lastPostedView = viewMode; // the parent hears about changes only
       // The destination node is an outside-view marker. Inside the lumen it
       // would read as a dot through the wall before the scope arrives.
       nodeGroup.visible = !isInside;
+      depthWall.visible = contextLayer.visible = isInside && wallAlpha < 1;
+      airways.renderOrder = depthWall.visible ? -1 : 0;
       airways.material = isInside ? (simulateWall ? simulatedWall : plainAirMat) : outsideAirMat;
       if (isInside && simulateWall && route) {
         // Interpolate exposure along the route to avoid flicker at graph nodes.
@@ -1074,11 +1155,15 @@ airway ${w.toFixed(1)} mm wide`;
       const base = src.getBoundingClientRect();
       const sx = out.width / base.width;
       const sy = out.height / base.height;
-      if (simulateWall && viewMode !== 'outside') {
+      if ((simulateWall || wallAlpha < 1) && viewMode !== 'outside') {
         g.save();
         g.fillStyle = '#fff'; g.shadowColor = '#000'; g.shadowBlur = 4;
         g.font = Math.max(12, 13 * sy) + 'px system-ui';
-        g.fillText('Simulated mucosa', 16 * sx, 30 * sy);
+        g.fillText(simulateWall ? 'Simulated mucosa' : 'Plain CT surface', 16 * sx, 30 * sy);
+        if (wallAlpha < 1) {
+          g.fillText(contextCaption(), 16*sx, 52*sy);
+          g.fillText('Gold: CT nodule · Cyan: lymph node mark · Pink: other mark', 16*sx, 72*sy);
+        }
         g.restore();
       }
       const clocks = document.getElementById("clocks");
@@ -1191,6 +1276,10 @@ airway ${w.toFixed(1)} mm wide`;
         g.shadowColor = '#000'; g.shadowBlur = 4;
         g.font = '14px system-ui';
         g.fillText(simulateWall ? 'Endoluminal · simulated mucosa' : 'Endoluminal · plain CT surface', 18, 28);
+        if (wallAlpha < 1) {
+          g.fillText(contextCaption(), 18, 49);
+          g.fillText('Gold: CT nodule · Cyan: lymph node mark · Pink: other mark', 18, 69);
+        }
         g.fillText('Airway tree', 658, 28);
         g.textAlign = 'right';
         g.fillText('Simulated · CT-derived · research use', 1262, 28);
