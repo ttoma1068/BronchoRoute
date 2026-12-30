@@ -60,7 +60,7 @@
     <button id="wall-toggle" type="button">See through</button>
     <div id="wall-key" hidden><b>Projected through wall · depth uncertain</b><br>
       <span style="color:#ffca59">● CT nodule</span> &nbsp;
-      <span style="color:#4eeafa">◆ Lymph node mark</span><br>
+      <span style="color:#4eeafa">◆ Node / mark</span><br>
       <span style="color:#ff899d">◆ Other mark</span> · Symbols are not to scale</div>
   </div>
   <div id="legend"></div>
@@ -435,6 +435,104 @@ let lastPostedView = viewMode; // the parent hears about changes only
     const routeGroup = new THREE.Group(), miniRoute = new THREE.Group();
     const nodeGroup = new THREE.Group();
     world.add(routeGroup, nodeGroup); mini.add(miniRoute);
+    // A fixed surface reference, never a computed needle trajectory.
+    const lnBadge=document.createElement('div'), lnCross=document.createElement('div');
+    document.body.append(lnBadge,lnCross);
+    lnBadge.style.cssText='position:fixed;bottom:14px;left:25%;transform:translateX(-50%);max-width:43%;background:#101a27f2;color:white;font:600 13px/1.45 system-ui;border:1px solid #526372;border-radius:8px;padding:8px 12px;pointer-events:none;z-index:7';
+    lnCross.style.cssText='position:fixed;width:38px;height:38px;transform:translate(-50%,-50%);pointer-events:none;z-index:6';
+    lnCross.innerHTML='<svg viewBox="0 0 40 40" aria-label="Geometric wall reference"><path d="M6 6L34 34M34 6L6 34" stroke="#240810" stroke-width="12"/><path d="M6 6L34 34M34 6L6 34" stroke="white" stroke-width="10"/><path d="M6 6L34 34M34 6L6 34" stroke="#f0152e" stroke-width="7"/></svg>';
+    lnCross.hidden=lnBadge.hidden=true;
+    let lnView=null, lnSeq=0;
+    function clearLN(){
+      if(lnView){
+        lnView.mesh.removeFromParent(); lnView.outside.removeFromParent();
+        lnView.mesh.geometry.dispose();
+      }
+      lnView=null; lnBadge.hidden=lnCross.hidden=true;
+    }
+    function lnHits(from,to){
+      const delta=to.clone().sub(from),length=delta.length();
+      const ray=new THREE.Raycaster(from,delta.normalize(),0.01,length+0.03);
+      return ray.intersectObject(airways,false);
+    }
+    function setLN(payload){
+      if(payload && lnView?.revision===payload.revision && lnView.route===routeRevision)return;
+      clearLN();
+      if(!payload||!route)return;
+      const centre=sceneInfo.center_mm||[0,0,0];
+      const target=new THREE.Vector3(...EndoRoute.rasToScene(payload.ras,centre));
+      const pts=[],f=payload.faces;
+      for(let i=0;i<f.length;i+=4){
+        const axis=f[i+3]>>1,sign=(f[i+3]%2)*2-1;
+        const corners=[[0,0],[1,0],[1,1],[0,1]].map(([a,b])=>{
+          const c=f.slice(i,i+3); c[axis]+=sign*.5;
+          c[(axis+1)%3]+=a-.5;c[(axis+2)%3]+=b-.5;
+          const ras=payload.affine.slice(0,3).map(row=>row[3]+row[0]*c[0]+row[1]*c[1]+row[2]*c[2]);
+          return EndoRoute.rasToScene(ras,centre);
+        });
+        for(const j of [0,1,2,0,2,3])pts.push(...corners[j]);
+      }
+      const geo=new THREE.BufferGeometry();
+      geo.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));geo.computeVertexNormals();
+      const mesh=new THREE.Mesh(geo,lymphMat),outside=new THREE.Mesh(geo,lymphMat);
+      contextLayer.add(mesh);world.add(outside);
+      const ref=lnView={mesh,outside,revision:payload.revision,route:routeRevision,seq:++lnSeq,
+        status:'No reliable wall intersection on this route',ok:false};
+      let best=Infinity,s=0;
+      const count=Math.ceil(route.length/.5);
+      for(let n=0;n<=count;n++){
+        const d=route.curve.getPointAt(n/count).distanceTo(target);
+        if(d<best){best=d;s=n/count*route.length}
+      }
+      if(s<2||s>route.length-2)return;
+      // Suppress distant or near-tied projections to different parts of the route.
+      if(best>35)return;
+      for(let n=0;n<=count;n++){
+        if(Math.abs(n/count*route.length-s)>15 &&
+           route.curve.getPointAt(n/count).distanceTo(target)<best+1)return;
+      }
+      const origin=route.curve.getPointAt(s/route.length);
+      const hits=lnHits(origin,target);
+      if(!hits.length||hits[0].distance>=best || hits.some(h=>h.distance>hits[0].distance+.05))return;
+      ref.point=hits[0].point;ref.station=s;
+      ref.status='Checking CT support for the wall…';
+      parent.postMessage({type:'ln-check',revision:payload.revision,seq:ref.seq,
+        point:EndoRoute.sceneToRas(ref.point.toArray(),centre)},location.origin);
+    }
+    function lnApprove(seq,ok){
+      if(!lnView||seq!==lnView.seq||!lnView.point)return;
+      lnView.ok=ok===true;
+      lnView.status='No confirmed CT support for the wall';
+      if(lnView.ok){
+        progress=Math.max(0,lnView.station-25);
+        lookInit=false;setViewMode('split');setWallOpacity(40);
+      }
+    }
+    function drawLN(){
+      lnCross.hidden=lnBadge.hidden=true;
+      if(!lnView||viewMode==='outside'||reveal)return;
+      lnBadge.hidden=false;
+      lnBadge.style.left=viewMode==='split'?'25%':'50%';
+      const r=lnView;
+      let msg=r.status;
+      if(r.ok){
+        msg='Wall reference outside view or obscured';
+        const v=r.point.clone().project(insideCam);
+        const width=viewMode==='split'?Math.floor(innerWidth/2):innerWidth;
+        const x=(1+v.x)*width/2,y=(1-v.y)*innerHeight/2;
+        if(v.z>-1&&v.z<1&&x>20&&x<width-20&&y>20&&y<innerHeight-20){
+          if(!r.eye || !r.eye.equals(insideCam.position)){
+            r.eye=insideCam.position.clone();r.nearHit=lnHits(r.eye,r.point)[0];
+          }
+          const hit=r.nearHit;
+          if(hit&&hit.point.distanceTo(r.point)<.05){
+            lnCross.style.left=x+'px';lnCross.style.top=y+'px';lnCross.hidden=false;
+            msg='Red X · CT wall projection only';
+          }
+        }
+      }
+      lnBadge.textContent=msg+' · No needle or vessel assessment';
+    }
     function setNodeMarks(nodes) {
       clearGroup(nodeGroup);
       markContext.clear();
@@ -603,7 +701,7 @@ let lastPostedView = viewMode; // the parent hears about changes only
       const r = buildRoute(targets);
       // A change of destination invalidates the old flight, including its
       // cached export frames, camera aim and any ongoing end-of-route reveal.
-      routeRevision++;
+      clearLN();routeRevision++;
       keys.ArrowUp = keys.ArrowDown = false;
       lookInit = navZoomed = revealDismissed = false;
       followP = null;
@@ -664,6 +762,7 @@ let lastPostedView = viewMode; // the parent hears about changes only
       marker.visible = !isInside;
       // The destination node is an outside-view marker. Inside the lumen it
       // would read as a dot through the wall before the scope arrives.
+      if(lnView)lnView.outside.visible=!isInside;
       nodeGroup.visible = !isInside;
       depthWall.visible = contextLayer.visible = isInside && wallAlpha < 1;
       airways.renderOrder = depthWall.visible ? -1 : 0;
@@ -1034,6 +1133,7 @@ airway ${w.toFixed(1)} mm wide`;
           turns: Math.max(0, totalBranches - lookup(route.branches, progress)),
         }, location.origin);
       }
+      drawLN();
       requestAnimationFrame(frame);
     }
 
@@ -1162,7 +1262,7 @@ airway ${w.toFixed(1)} mm wide`;
         g.fillText(simulateWall ? 'Simulated mucosa' : 'Plain CT surface', 16 * sx, 30 * sy);
         if (wallAlpha < 1) {
           g.fillText(contextCaption(), 16*sx, 52*sy);
-          g.fillText('Gold: CT nodule · Cyan: lymph node mark · Pink: other mark', 16*sx, 72*sy);
+          g.fillText('Gold: CT nodule · Cyan: node / mark · Pink: other mark', 16*sx, 72*sy);
         }
         g.restore();
       }
@@ -1278,7 +1378,7 @@ airway ${w.toFixed(1)} mm wide`;
         g.fillText(simulateWall ? 'Endoluminal · simulated mucosa' : 'Endoluminal · plain CT surface', 18, 28);
         if (wallAlpha < 1) {
           g.fillText(contextCaption(), 18, 49);
-          g.fillText('Gold: CT nodule · Cyan: lymph node mark · Pink: other mark', 18, 69);
+          g.fillText('Gold: CT nodule · Cyan: node / mark · Pink: other mark', 18, 69);
         }
         g.fillText('Airway tree', 658, 28);
         g.textAlign = 'right';
@@ -1336,6 +1436,8 @@ airway ${w.toFixed(1)} mm wide`;
         active3d = !!data.active;
         return;
       }
+      if(ev.source===parent&&data.type==='ln-review'){setLN(data.payload);return}
+      if(ev.source===parent&&data.type==='ln-verified'){lnApprove(data.seq,data.ok);return}
       if (data.type === "endo3d-set-nodes") {
         setNodeMarks(data.nodes);
         return;

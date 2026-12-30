@@ -670,6 +670,24 @@ body.walkthrough-active .walk-sim-label { display: block; }
           </svg>
         </button>
       </div>
+<details id="med-review" style="margin:10px 0;padding:8px;border:1px solid #668091;border-radius:6px">
+ <summary style="cursor:pointer;font-weight:bold">Mediastinal lymph nodes</summary>
+ <p>Research only · session masks. Review against contrast CT. Vessels may resemble nodes.</p>
+ <button type="button" id="med-scan">Find candidates locally</button>
+ <select style="width:100%" aria-label="Model candidates" id="med-list"><option>Choose a candidate</option></select>
+ <p>Or place the crosshair inside a node on CT.</p>
+ <label>Radius limit (mm) <input type="number" id="med-limit" value="10" min="2" max="30" style="width:48px"></label>
+ <label>± HU <input type="number" id="med-hu" value="25" min="1" max="150" style="width:48px"></label>
+ <button type="button" id="med-grow">Grow from crosshair</button>
+ <p id="med-state" role="status">No mask selected</p>
+ <select id="med-tool" aria-label="CT correction tool"><option value="">Move crosshair</option><option value="add">Add voxel</option><option value="remove">Erase voxel</option></select>
+ <button type="button" id="med-clear">Clear mask</button>
+ <p><label><input type="checkbox" id="med-check"> I reviewed this mask on all three CT planes.</label></p>
+ <button type="button" id="med-show" disabled>Show wall reference on current route</button>
+ <button type="button" id="med-locate" disabled>Check X on CT</button>
+ <button type="button" id="med-audit">Save review JSON</button>
+ <p>Red X = geometric projection only. No vessel or needle assessment. Verify with live EBUS and Doppler.</p>
+</details>
       <button id="ct-mark-lymph" class="secondary" type="button" disabled
         title="Add a reference marker on CT without changing the route">+ Mark lymph node</button>
       <p class="hint" id="node-mark-hint">No additional nodules yet. Click +, then click a point on any CT pane.</p>
@@ -6065,6 +6083,11 @@ window.addEventListener("message", (ev) => {
     }
     return;
   }
+  if (fromEndo && data.type === "ln-check") {
+    const ok=ctPanesApi?.lnSupport(data.point,data.revision)===true;
+    endoFrame.contentWindow.postMessage({type:"ln-verified",seq:data.seq,ok},location.origin);
+    return;
+  }
   if (fromEndo && data.type === "endo3d-unavailable") {
     if (variant === 1) setReadout({ gen: "—", rad: "—", togo: "—", turns: "—" });
     return;
@@ -6848,6 +6871,7 @@ function postNodesToEndo() {
       { type: "endo3d-set-nodes", nodes },
       location.origin,
     );
+    ctPanesApi?.lnSend();
   } catch (_) { /* iframe not loaded */ }
 }
 
@@ -6902,6 +6926,7 @@ function renderNodeMarks() {
   group.hidden = !SERVER_MODE;
   const add = document.getElementById("ct-mark-lesion");
   document.getElementById("ct-mark-lymph").disabled = !editable;
+  document.getElementById("med-review").hidden=!editable;
   if (add) {
     add.hidden = false;
     add.disabled = !editable;
@@ -7093,6 +7118,9 @@ function startAddTarget() {
   addNodeMarkAtCrosshair();
 }
 
+document.getElementById("med-review").ontoggle = async e => {
+  if(e.target.open && SERVER_MODE && !VIEWER_MODE){setVariant(3);await ensureCtPanes()}
+};
 document.getElementById("ct-mark-lymph").onclick = async () => {
   if (!SERVER_MODE || VIEWER_MODE) return;
   if (variant !== 3) setVariant(3);
